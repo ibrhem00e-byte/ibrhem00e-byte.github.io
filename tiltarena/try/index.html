@@ -110,7 +110,7 @@ $("again").addEventListener("click", () => { $("end").style.display = "none"; re
 const SFX = (() => {
   let ctx = null, wind = null, windGain = null; const buf = {}; const RATE = 22050;
   const seeded = seed => { let x = seed * 9301 + 49297; return () => { x = (x * 9301 + 49297) % 233280; return x / 233280 * 2 - 1; }; };
-  function make(name, n, f) { const d = new Float32Array(n); f(d); let peak = 1e-4; for (const v of d) peak = Math.max(peak, Math.abs(v)); for (let i = 0; i < n; i++) d[i] *= 0.9 / peak;
+  function make(name, n, f) { const d = new Float32Array(n); f(d); for (let i = 0; i < n; i++) if (!Number.isFinite(d[i])) d[i] = 0; let peak = 1e-4; for (const v of d) peak = Math.max(peak, Math.abs(v)); for (let i = 0; i < n; i++) d[i] *= 0.9 / peak;
     const b = ctx.createBuffer(1, n, RATE); b.copyToChannel(d, 0); buf[name] = b; }
   const L = (a, b, t) => a + (b - a) * t, C = v => Math.max(0, Math.min(1, v)), TAU = Math.PI * 2;
   function tone(name, f, len) { make(name, Math.floor(RATE * len), d => { for (let i = 0; i < d.length; i++) { const t = i / RATE; d[i] = (Math.sin(TAU * f * t) + 0.3 * Math.sin(2 * TAU * f * t)) * C(t * 200) * Math.exp(-t * 6 / len); } }); }
@@ -124,7 +124,7 @@ const SFX = (() => {
     make("guard", Math.floor(RATE * 0.18), d => { const r = seeded(12); let lp = 0; for (let i = 0; i < d.length; i++) { const t = i / RATE; lp += (r() - lp) * 0.3; d[i] = (lp * 0.7 + Math.sin(TAU * 2400 * t) * 0.15) * Math.sin(Math.min(1, t / 0.18) * Math.PI); } });
     make("clang", Math.floor(RATE * 0.9), d => { const r = seeded(13), F = [880, 1397, 2093, 2960, 3720], A = [1, 0.7, 0.5, 0.35, 0.25]; for (let i = 0; i < d.length; i++) { const t = i / RATE; let v = 0; for (let k = 0; k < 5; k++) v += Math.sin(TAU * F[k] * t) * A[k] * Math.exp(-t * (4 + k * 2.5)); d[i] = v + r() * Math.exp(-t * 80) * 0.8; } });
     make("wind", RATE * 4, d => { const r = seeded(8); let lp = 0; for (let i = 0; i < d.length; i++) { const t = i / d.length, g = 0.6 + 0.4 * Math.sin(t * TAU * 2) * Math.sin(t * TAU * 3); lp += (r() - lp) * (0.02 + 0.03 * g); d[i] = lp * g; }
-      const fade = RATE / 4; for (let i = 0; i < fade; i++) { const k = i / fade; d[i] = d[i] * k + d[d.length - fade + i] * (1 - k); } });
+      const fade = Math.floor(RATE / 4); for (let i = 0; i < fade; i++) { const k = i / fade; d[i] = d[i] * k + d[d.length - fade + i] * (1 - k); } });
     tone("beep", 660, 0.12); tone("go", 990, 0.3);
     arp("win", [523.25, 659.25, 783.99, 1046.5], 0.11, 0.7); arp("lose", [392, 349.23, 311.13, 261.63], 0.16, 0.6);
   }
