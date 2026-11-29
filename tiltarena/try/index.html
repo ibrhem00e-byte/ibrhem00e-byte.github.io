@@ -130,10 +130,13 @@ const SFX = (() => {
   }
   return {
     start() {
-      if (ctx) { if (ctx.state === "suspended") ctx.resume(); return; }
+      if (ctx) { if (ctx.state !== "running") ctx.resume(); return; }
       try { ctx = new (window.AudioContext || window.webkitAudioContext)(); build();
         wind = ctx.createBufferSource(); wind.buffer = buf.wind; wind.loop = true; windGain = ctx.createGain(); windGain.gain.value = 0.05;
-        wind.connect(windGain).connect(ctx.destination); wind.start(); } catch (e) { ctx = null; }
+        wind.connect(windGain).connect(ctx.destination); wind.start();
+        // iPhone: a silent blip from inside the tap unlocks the sound.
+        const unlock = ctx.createBufferSource(); unlock.buffer = ctx.createBuffer(1, 1, 22050); unlock.connect(ctx.destination); unlock.start(0);
+        if (ctx.state !== "running") ctx.resume(); } catch (e) { ctx = null; }
     },
     play(name, vol = 0.6, pitch = 1) {
       if (!ctx || !buf[name]) return;
@@ -145,8 +148,9 @@ const SFX = (() => {
     mute(on) { if (ctx) on ? ctx.suspend() : ctx.resume(); },
   };
 })();
-addEventListener("pointerdown", () => SFX.start(), { capture: true });
-addEventListener("keydown", () => SFX.start(), { capture: true });
+// Phones only allow sound from a finished tap (touchend / pointerup / click), not from the touch going down:
+// every one of them (re)starts it.
+for (const ev of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) addEventListener(ev, () => SFX.start(), { capture: true, passive: true });
 document.addEventListener("visibilitychange", () => SFX.mute(document.hidden));
 
 // ------------------------------------------------------------------ Tuning (from the game's Tune.cs, easier)
