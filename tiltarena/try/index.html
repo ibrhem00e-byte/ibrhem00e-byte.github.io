@@ -41,6 +41,8 @@
   #retry { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); display: none; pointer-events: auto;
     background: linear-gradient(#ff9a3c, #e8551a); color: #fff; font-weight: 900; font-size: 22px; border-radius: 16px;
     padding: 12px 30px; box-shadow: 0 5px 0 #a8380c, 0 8px 18px rgba(0,0,0,.4); animation: pulse 1s ease-in-out infinite; }
+  #rotate { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); background: rgba(15,20,40,.8); color: #fff;
+    border-radius: 14px; padding: 8px 14px; font-size: 15px; font-weight: 700; display: none; white-space: nowrap; }
   #install { position: absolute; top: 10px; right: 10px; pointer-events: auto; background: linear-gradient(#ff9a3c, #e8551a); color: #fff;
     font-weight: 800; font-size: 14px; border-radius: 12px; padding: 7px 12px; box-shadow: 0 3px 0 #a8380c; }
   @media (max-height: 420px) { #push { width: 92px; height: 92px; bottom: 44px; } #parry { width: 70px; height: 70px; right: 126px; } #joy { width: 112px; height: 112px; } #title { font-size: 28px; } }
@@ -57,6 +59,7 @@
   <div class="btn" id="push"></div>
   <div id="install"></div>
   <div id="retry"></div>
+  <div id="rotate"></div>
 </div>
 <div id="end">
   <img src="logo.png" alt="Tilt Arena">
@@ -76,17 +79,18 @@ import * as SkeletonUtils from "./jsm/utils/SkeletonUtils.js";
 const AR = (navigator.language || "").toLowerCase().startsWith("ar");
 const T = AR ? {
   title: "ادفعهم من الصحن!", push: "ادفع", parry: "صد", left: n => "باقي " + n, install: "حمّل اللعبة",
-  retry: "حاول مرة ثانية", harder: "الصحن يصير أصعب!", win: "فزت! 🏆", lose: "طحت! 😅", time: "انتهى الوقت!", sub: "العب أونلاين ضد لاعبين حقيقيين، وافتح شخصيات كثيرة!",
+  rotate: "📱↻ أدر الجوال للعب أوسع", retry: "حاول مرة ثانية", harder: "الصحن يصير أصعب!", win: "فزت! 🏆", lose: "طحت! 😅", time: "انتهى الوقت!", sub: "العب أونلاين ضد لاعبين حقيقيين، وافتح شخصيات كثيرة!",
   cta: "العب الحين", again: "جرّب مرة ثانية",
   ev: { tip: "ميلان!", seesaw: "أرجحة!", spin: "دوران!", quake: "زلزال!" },
 } : {
   title: "Push them off the disc!", push: "PUSH", parry: "PARRY", left: n => n + " left", install: "Install",
-  retry: "Try again", harder: "The disc is getting harder!", win: "You won! 🏆", lose: "You fell! 😅", time: "Time's up!", sub: "Play online against real players and unlock lots of heroes!",
+  rotate: "📱↻ Turn your phone for a wider view", retry: "Try again", harder: "The disc is getting harder!", win: "You won! 🏆", lose: "You fell! 😅", time: "Time's up!", sub: "Play online against real players and unlock lots of heroes!",
   cta: "PLAY NOW", again: "Try again",
   ev: { tip: "TILT!", seesaw: "SEESAW!", spin: "SPIN!", quake: "QUAKE!" },
 };
 const $ = id => document.getElementById(id);
 $("push").textContent = T.push; $("parry").textContent = T.parry; $("install").textContent = T.install;
+$("rotate").textContent = T.rotate;
 $("cta").textContent = T.cta; $("again").textContent = T.again; $("retry").textContent = T.retry;
 $("retry").addEventListener("pointerdown", e => { e.preventDefault(); $("retry").style.display = "none"; reset(); });
 if (AR) document.body.dir = "rtl";
@@ -99,6 +103,51 @@ function goStore() {
 $("cta").addEventListener("click", goStore);
 $("install").addEventListener("click", goStore);
 $("again").addEventListener("click", () => { $("end").style.display = "none"; reset(); });
+
+// ------------------------------------------------------------------ Sound (the game's own generated sounds, Fx.cs)
+// Made in the browser at start, so they add nothing to the download. Audio starts with the first touch (browsers
+// and ads keep it silent until then).
+const SFX = (() => {
+  let ctx = null, wind = null, windGain = null; const buf = {}; const RATE = 22050;
+  const seeded = seed => { let x = seed * 9301 + 49297; return () => { x = (x * 9301 + 49297) % 233280; return x / 233280 * 2 - 1; }; };
+  function make(name, n, f) { const d = new Float32Array(n); f(d); let peak = 1e-4; for (const v of d) peak = Math.max(peak, Math.abs(v)); for (let i = 0; i < n; i++) d[i] *= 0.9 / peak;
+    const b = ctx.createBuffer(1, n, RATE); b.copyToChannel(d, 0); buf[name] = b; }
+  const L = (a, b, t) => a + (b - a) * t, C = v => Math.max(0, Math.min(1, v)), TAU = Math.PI * 2;
+  function tone(name, f, len) { make(name, Math.floor(RATE * len), d => { for (let i = 0; i < d.length; i++) { const t = i / RATE; d[i] = (Math.sin(TAU * f * t) + 0.3 * Math.sin(2 * TAU * f * t)) * C(t * 200) * Math.exp(-t * 6 / len); } }); }
+  function arp(name, notes, step, tail) { make(name, Math.floor(RATE * (step * notes.length + tail)), d => { notes.forEach((f, k) => { const st = Math.floor(k * step * RATE), len = k === notes.length - 1 ? tail + step : step * 1.5;
+    for (let i = 0; i < Math.floor(len * RATE) && st + i < d.length; i++) { const t = i / RATE; d[st + i] += (Math.sin(TAU * f * t) + 0.35 * Math.sin(2 * TAU * f * t) + 0.12 * Math.sin(3 * TAU * f * t)) * C(t * 150) * Math.exp(-t * 3.2 / len); } }); }); }
+  function build() {
+    make("whoosh", Math.floor(RATE * 0.28), d => { const r = seeded(1); let lp = 0, lp2 = 0; for (let i = 0; i < d.length; i++) { const t = i / d.length, k = L(0.05, 0.35, Math.sin(t * Math.PI)); lp += (r() - lp) * k; lp2 += (lp - lp2) * k; d[i] = (lp - lp2) * Math.sin(t * Math.PI); } });
+    make("hit", Math.floor(RATE * 0.3), d => { const r = seeded(2); let lp = 0; for (let i = 0; i < d.length; i++) { const t = i / RATE, f = L(150, 60, C(t * 10)); lp += (r() - lp) * 0.5; d[i] = Math.sin(TAU * f * t) * Math.exp(-t * 16) + lp * Math.exp(-t * 55) * 0.8; } });
+    make("fall", Math.floor(RATE * 1.3), d => { let ph = 0; for (let i = 0; i < d.length; i++) { const t = i / d.length, f = L(1400, 380, t) * (1 + 0.012 * Math.sin(i / RATE * TAU * 7)); ph += TAU * f / RATE; d[i] = (Math.sin(ph) + 0.25 * Math.sin(ph * 2)) * C(t * 12) * (1 - t); } });
+    make("warn", Math.floor(RATE * 0.9), d => { const r = seeded(4); let br = 0, ph = 0; for (let i = 0; i < d.length; i++) { const t = i / d.length; br = (br + 0.04 * r()) / 1.04; ph += TAU * L(70, 110, t) / RATE; d[i] = (br * 6 + Math.sin(ph) * 0.5 + Math.sin(ph * 3.01) * 0.15) * Math.sin(t * Math.PI); } });
+    make("guard", Math.floor(RATE * 0.18), d => { const r = seeded(12); let lp = 0; for (let i = 0; i < d.length; i++) { const t = i / RATE; lp += (r() - lp) * 0.3; d[i] = (lp * 0.7 + Math.sin(TAU * 2400 * t) * 0.15) * Math.sin(Math.min(1, t / 0.18) * Math.PI); } });
+    make("clang", Math.floor(RATE * 0.9), d => { const r = seeded(13), F = [880, 1397, 2093, 2960, 3720], A = [1, 0.7, 0.5, 0.35, 0.25]; for (let i = 0; i < d.length; i++) { const t = i / RATE; let v = 0; for (let k = 0; k < 5; k++) v += Math.sin(TAU * F[k] * t) * A[k] * Math.exp(-t * (4 + k * 2.5)); d[i] = v + r() * Math.exp(-t * 80) * 0.8; } });
+    make("wind", RATE * 4, d => { const r = seeded(8); let lp = 0; for (let i = 0; i < d.length; i++) { const t = i / d.length, g = 0.6 + 0.4 * Math.sin(t * TAU * 2) * Math.sin(t * TAU * 3); lp += (r() - lp) * (0.02 + 0.03 * g); d[i] = lp * g; }
+      const fade = RATE / 4; for (let i = 0; i < fade; i++) { const k = i / fade; d[i] = d[i] * k + d[d.length - fade + i] * (1 - k); } });
+    tone("beep", 660, 0.12); tone("go", 990, 0.3);
+    arp("win", [523.25, 659.25, 783.99, 1046.5], 0.11, 0.7); arp("lose", [392, 349.23, 311.13, 261.63], 0.16, 0.6);
+  }
+  return {
+    start() {
+      if (ctx) { if (ctx.state === "suspended") ctx.resume(); return; }
+      try { ctx = new (window.AudioContext || window.webkitAudioContext)(); build();
+        wind = ctx.createBufferSource(); wind.buffer = buf.wind; wind.loop = true; windGain = ctx.createGain(); windGain.gain.value = 0.05;
+        wind.connect(windGain).connect(ctx.destination); wind.start(); } catch (e) { ctx = null; }
+    },
+    play(name, vol = 0.6, pitch = 1) {
+      if (!ctx || !buf[name]) return;
+      const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = buf[name]; src.playbackRate.value = pitch; g.gain.value = vol;
+      src.connect(g).connect(ctx.destination); src.start();
+    },
+    // Wind louder and higher as the disc leans and spins.
+    setWind(k) { if (!windGain) return; windGain.gain.value += (0.04 + k * 0.16 - windGain.gain.value) * 0.05; wind.playbackRate.value += (0.85 + k * 0.5 - wind.playbackRate.value) * 0.05; },
+    mute(on) { if (ctx) on ? ctx.suspend() : ctx.resume(); },
+  };
+})();
+addEventListener("pointerdown", () => SFX.start(), { capture: true });
+addEventListener("keydown", () => SFX.start(), { capture: true });
+document.addEventListener("visibilitychange", () => SFX.mute(document.hidden));
 
 // ------------------------------------------------------------------ Tuning (from the game's Tune.cs, easier)
 const TUNE = {
@@ -147,6 +196,7 @@ function findTarget(p, range, cone) {
 
 function beginPush(p) {
   p.pushCd = TUNE.PushCooldown; p.windup = 0; p.pushSerial++;
+  SFX.play("whoosh", p.me ? 0.55 : 0.3, rand(0.92, 1.1));
   if (len(p.move) > 0.2) p.yaw = Math.atan2(p.move.x, p.move.y) / DEG;
   const t = findTarget(p, TUNE.PushRange + 0.3, TUNE.PushCone + TUNE.AimAssist);
   if (t) p.yaw = Math.atan2(t.pos.x - p.pos.x, t.pos.y - p.pos.y) / DEG;
@@ -166,20 +216,21 @@ function resolvePush(p) {
     strike(p, v2(-d.x, -d.y), imp * TUNE.ReflectPower, TUNE.ReflectStun);
     o.parryT = -1; o.parryCd = TUNE.ParryRefund; o.pushCd = 0; o.recovery = 0;
     tiltVel.x -= d.x * TUNE.DiscKick; tiltVel.y -= d.y * TUNE.DiscKick;
-    fx.flash(o, 0x58c8ff); if (o.me) popText(AR ? "صد رائع!" : "NICE PARRY!");
+    fx.flash(o, 0x58c8ff); SFX.play("clang", 0.8, rand(0.95, 1.05)); if (o.me) popText(AR ? "صد رائع!" : "NICE PARRY!");
     return;
   }
   strike(o, d, imp, TUNE.PushStun);
   p.vel.x -= d.x * TUNE.PushRecoil; p.vel.y -= d.y * TUNE.PushRecoil;
   tiltVel.x += d.x * TUNE.DiscKick; tiltVel.y += d.y * TUNE.DiscKick;
-  fx.flash(o, 0xffd34d);
+  fx.flash(o, 0xffd34d); SFX.play("hit", o.me || p.me ? 0.85 : 0.5, rand(0.9, 1.08));
 }
 
 function knockOff(f) {
   f.alive = false; f.falling = true; f.fallT = 0;
   f.fallPos = discPoint(f.pos, 0); f.fallVel = new THREE.Vector3(f.vel.x * 0.8, 3, f.vel.y * 0.8);
   const left = F.filter(o => o.alive);
-  if (f.me) { youFell = true; popText(T.lose, 2.2); for (const id of ["joy", "push", "parry"]) $(id).style.opacity = 0.35; $("retry").style.display = "block"; }
+  SFX.play("fall", f.me ? 0.8 : 0.45, rand(0.9, 1.1));
+  if (f.me) { SFX.play("lose", 0.6); youFell = true; popText(T.lose, 2.2); for (const id of ["joy", "push", "parry"]) $(id).style.opacity = 0.35; $("retry").style.display = "block"; }
   if (left.length <= 1) setTimeout(() => endCard(left.length && left[0].me ? "win" : youFell ? "lose" : "time"), 1300);
 }
 
@@ -196,7 +247,7 @@ function director(dt) {
       dir.kind = kinds[Math.floor(Math.random() * kinds.length)];
       dir.t = 0; dir.dur = dir.kind === "quake" ? 0.4 : rand(2.4, 3.2) * lerp(1, 0.85, H);
       const a = rand(0, Math.PI * 2); dir.d = v2(Math.cos(a), Math.sin(a)); dir.spinSign = Math.random() < 0.5 ? -1 : 1;
-      showEvent(T.ev[dir.kind]);
+      showEvent(T.ev[dir.kind]); SFX.play("warn", 0.5);
       if (dir.kind === "quake") { const q = lerp(32, 44, H), kick = lerp(1.3, 1.8, H); tiltVel.x += dir.d.x * q; tiltVel.y += dir.d.y * q;
         for (const f of F) if (f.alive) { f.vel.x -= dir.d.x * kick; f.vel.y -= dir.d.y * kick; } }
     }
@@ -257,7 +308,7 @@ function step(dt) {
       const want = Math.atan2(input.x, input.y) / DEG; let d = ((want - f.yaw + 540) % 360) - 180;
       f.yaw += Math.max(-900 * dt, Math.min(900 * dt, d));
     }
-    if (f.parryPressed) { f.parryPressed = false; if (canParry(f)) { f.parryT = 0; f.parryCd = TUNE.ParryCooldown; } }
+    if (f.parryPressed) { f.parryPressed = false; if (canParry(f)) { f.parryT = 0; f.parryCd = TUNE.ParryCooldown; SFX.play("guard", f.me ? 0.45 : 0.2, rand(0.95, 1.08)); } }
     if (f.pushPressed) { f.pushPressed = false; if (canPush(f)) beginPush(f); }
     if (f.windup >= 0) {
       if (f.stun > 0) f.windup = -1;
@@ -593,6 +644,7 @@ let ended = false, youFell = false, harderStep = 0;
 function endCard(kind) {
   if (ended) return; ended = true; phase = "over"; $("retry").style.display = "none";
   $("endTitle").textContent = kind === "win" ? T.win : kind === "lose" ? T.lose : T.time;
+  if (kind === "win") SFX.play("win", 0.7);
   $("endSub").textContent = T.sub;
   setTimeout(() => { $("end").style.display = "flex"; }, 200);
 }
@@ -613,7 +665,8 @@ function reset() {
 function resize() {
   const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w / h;
   // Portrait: step back so the whole disc fits.
-  const portrait = h > w; camera.fov = portrait ? 62 : 40; camera.position.set(0, portrait ? 13 : 8.6, portrait ? -13.5 : -10.4);
+  const portrait = h > w;
+  $("rotate").style.display = portrait && time < 8 ? "block" : "none"; camera.fov = portrait ? 62 : 40; camera.position.set(0, portrait ? 13 : 8.6, portrait ? -13.5 : -10.4);
   camera.lookAt(0, -0.6, 0.8); camera.updateProjectionMatrix();
   const j = joyEl.getBoundingClientRect(); const hand = $("hand"); hand.style.left = (j.left + j.width / 2 - 10) + "px"; hand.style.top = (j.top - 10) + "px";
 }
@@ -628,7 +681,8 @@ function frame(now) {
   renderer.render(scene, camera);
 }
 function updateFrame(dt, now) {
-  if (phase === "count") { phaseT += dt; if (phaseT >= TUNE.Countdown) { phase = "play"; } }
+  if (phase === "count") { phaseT += dt; if (phaseT >= TUNE.Countdown) { phase = "play"; SFX.play("go", 0.5); } }
+  SFX.setWind(Math.min(1, len(tilt) / 22 + Math.abs(spin) / 120));
   // Your stick, turned to the view (the camera looks along +z from behind you).
   const me = F[0];
   if (me && me.alive) {
@@ -675,6 +729,7 @@ function updateFrame(dt, now) {
   $("left").textContent = T.left(alive);
   $("time").textContent = Math.max(0, Math.ceil(TUNE.RoundTime - time)) + "s";
   if (eventTimer > 0) { eventTimer -= dt; if (eventTimer <= 0) $("event").style.opacity = 0; }
+  if (time > 8 && $("rotate").style.display === "block") $("rotate").style.display = "none";
   if (popTimer > 0) { popTimer -= dt; if (popTimer <= 0) $("title").style.opacity = 0; }
   // Nudge the hand hint over the stick until the first touch.
   if (!touched) { const h = $("hand"); h.style.transform = `translate(${Math.sin(now / 300) * 26}px, ${Math.cos(now / 300) * 10}px)`; }
