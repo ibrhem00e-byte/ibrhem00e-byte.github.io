@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="ad.orientation" content="portrait,landscape">
+<meta name="ad.orientation" content="landscape">
 <title>Tilt Arena</title>
 <script type="text/javascript" src="https://tpc.googlesyndication.com/pagead/gadgets/html5/api/exitapi.js"></script>
 <style>
@@ -526,7 +526,15 @@ for (let i = 0; i < 14; i++) {
 const MODELS = ["ninja", "agent", "knight", "jester"], loaded = {};
 async function loadModels() {
   const loader = new GLTFLoader();
-  await Promise.all(MODELS.map(id => new Promise(res => loader.load("models/" + id + ".glb", gltf => { inPlace(gltf); loaded[id] = gltf; res(); }, undefined, () => res()))));
+  // Each character is a .glb packed as base64 in models/<id>.js (Google Ads accepts no .glb files: tools/pack.sh).
+  await Promise.all(MODELS.map(async id => {
+    try {
+      const b64 = (await import("./models/" + id + ".js")).default, bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const gltf = await new Promise((res, rej) => loader.parse(bytes.buffer, "", res, rej));
+      inPlace(gltf); loaded[id] = gltf;
+    } catch (e) { console.warn("model", id, e); }
+  }));
 }
 
 // The clips run in place: Mixamo moves the hips forward (and sideways) while running, which pulled the body away from
