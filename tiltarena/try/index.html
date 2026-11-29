@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="ad.orientation" content="portrait,landscape">
+<title>Tilt Arena</title>
+<script type="text/javascript" src="https://tpc.googlesyndication.com/pagead/gadgets/html5/api/exitapi.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2b6fd6; touch-action: none;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+    font-family: "Segoe UI", Tahoma, Arial, sans-serif; }
+  canvas { display: block; }
+  .ui { position: fixed; inset: 0; pointer-events: none; }
+  .hud { position: absolute; top: 10px; left: 0; right: 0; display: flex; justify-content: center; gap: 10px; }
+  .pill { background: rgba(15, 20, 40, .75); color: #fff; border-radius: 14px; padding: 6px 14px; font-weight: 700; font-size: 16px; }
+  #event { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); color: #ffd34d; font-weight: 800; font-size: 22px;
+    text-shadow: 0 2px 6px rgba(0,0,0,.6); opacity: 0; transition: opacity .2s; }
+  #title { position: absolute; top: 32%; left: 0; right: 0; text-align: center; color: #fff; font-weight: 900; font-size: 34px;
+    text-shadow: 0 3px 0 #ff6a1a, 0 6px 14px rgba(0,0,0,.5); transition: opacity .4s; padding: 0 16px; }
+  #hand { position: absolute; width: 64px; height: 64px; font-size: 52px; opacity: 0; transition: opacity .3s; }
+  #joy { position: absolute; left: 22px; bottom: 22px; width: 130px; height: 130px; border-radius: 50%;
+    background: rgba(255,255,255,.14); border: 3px solid rgba(255,255,255,.55); pointer-events: auto; }
+  #knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%;
+    background: rgba(255,255,255,.85); box-shadow: 0 3px 8px rgba(0,0,0,.35); }
+  .btn { position: absolute; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff;
+    font-weight: 900; pointer-events: auto; box-shadow: 0 5px 0 rgba(0,0,0,.3), 0 6px 14px rgba(0,0,0,.35); }
+  .btn:active, .btn.on { transform: translateY(3px) scale(.96); box-shadow: 0 2px 0 rgba(0,0,0,.3); }
+  #push { right: 26px; bottom: 60px; width: 108px; height: 108px; font-size: 24px; background: radial-gradient(#ff9a3c, #e8551a); border: 3px solid #ffd2a8; }
+  #parry { right: 142px; bottom: 18px; width: 82px; height: 82px; font-size: 19px; background: radial-gradient(#4fb7ff, #1f6fd6); border: 3px solid #b8e2ff; }
+  #end { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: radial-gradient(circle at 50% 40%, rgba(30,90,200,.92), rgba(8,14,40,.96)); pointer-events: auto; text-align: center; padding: 16px; }
+  #end img { width: min(70vw, 360px); filter: drop-shadow(0 6px 18px rgba(0,0,0,.5)); }
+  #endTitle { color: #fff; font-size: 30px; font-weight: 900; }
+  #endSub { color: #cfe0ff; font-size: 17px; max-width: 420px; }
+  #cta { margin-top: 6px; background: linear-gradient(#ff9a3c, #e8551a); color: #fff; font-weight: 900; font-size: 26px;
+    border-radius: 18px; padding: 16px 44px; box-shadow: 0 6px 0 #a8380c, 0 10px 24px rgba(0,0,0,.45);
+    animation: pulse 1s ease-in-out infinite; cursor: pointer; }
+  #again { color: #cfe0ff; font-size: 15px; text-decoration: underline; cursor: pointer; }
+  @keyframes pulse { 50% { transform: scale(1.07); } }
+  #retry { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); display: none; pointer-events: auto;
+    background: linear-gradient(#ff9a3c, #e8551a); color: #fff; font-weight: 900; font-size: 22px; border-radius: 16px;
+    padding: 12px 30px; box-shadow: 0 5px 0 #a8380c, 0 8px 18px rgba(0,0,0,.4); animation: pulse 1s ease-in-out infinite; }
+  #install { position: absolute; top: 10px; right: 10px; pointer-events: auto; background: linear-gradient(#ff9a3c, #e8551a); color: #fff;
+    font-weight: 800; font-size: 14px; border-radius: 12px; padding: 7px 12px; box-shadow: 0 3px 0 #a8380c; }
+  @media (max-height: 420px) { #push { width: 92px; height: 92px; bottom: 44px; } #parry { width: 70px; height: 70px; right: 126px; } #joy { width: 112px; height: 112px; } #title { font-size: 28px; } }
+</style>
+</head>
+<body>
+<div class="ui">
+  <div class="hud"><div class="pill" id="left"></div><div class="pill" id="time"></div></div>
+  <div id="event"></div>
+  <div id="title"></div>
+  <div id="hand">👆</div>
+  <div id="joy"><div id="knob"></div></div>
+  <div class="btn" id="parry"></div>
+  <div class="btn" id="push"></div>
+  <div id="install"></div>
+  <div id="retry"></div>
+</div>
+<div id="end">
+  <img src="logo.png" alt="Tilt Arena">
+  <div id="endTitle"></div>
+  <div id="endSub"></div>
+  <div id="cta"></div>
+  <div id="again"></div>
+</div>
+
+<script type="importmap">{ "imports": { "three": "./three.module.min.js" } }</script>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "./jsm/loaders/GLTFLoader.js";
+import * as SkeletonUtils from "./jsm/utils/SkeletonUtils.js";
+
+// ------------------------------------------------------------------ Text (Arabic or English, from the phone)
+const AR = (navigator.language || "").toLowerCase().startsWith("ar");
+const T = AR ? {
+  title: "ادفعهم من الصحن!", push: "ادفع", parry: "صد", left: n => "باقي " + n, install: "حمّل اللعبة",
+  retry: "حاول مرة ثانية", harder: "الصحن يصير أصعب!", win: "فزت! 🏆", lose: "طحت! 😅", time: "انتهى الوقت!", sub: "العب أونلاين ضد لاعبين حقيقيين، وافتح شخصيات كثيرة!",
+  cta: "العب الحين", again: "جرّب مرة ثانية",
+  ev: { tip: "ميلان!", seesaw: "أرجحة!", spin: "دوران!", quake: "زلزال!" },
+} : {
+  title: "Push them off the disc!", push: "PUSH", parry: "PARRY", left: n => n + " left", install: "Install",
+  retry: "Try again", harder: "The disc is getting harder!", win: "You won! 🏆", lose: "You fell! 😅", time: "Time's up!", sub: "Play online against real players and unlock lots of heroes!",
+  cta: "PLAY NOW", again: "Try again",
+  ev: { tip: "TILT!", seesaw: "SEESAW!", spin: "SPIN!", quake: "QUAKE!" },
+};
+const $ = id => document.getElementById(id);
+$("push").textContent = T.push; $("parry").textContent = T.parry; $("install").textContent = T.install;
+$("cta").textContent = T.cta; $("again").textContent = T.again; $("retry").textContent = T.retry;
+$("retry").addEventListener("pointerdown", e => { e.preventDefault(); $("retry").style.display = "none"; reset(); });
+if (AR) document.body.dir = "rtl";
+
+function goStore() {
+  // Google Ads: ExitApi takes the player to the app's store page.
+  if (window.ExitApi && typeof ExitApi.exit === "function") { ExitApi.exit(); return; }
+  window.open("https://play.google.com/store/apps/details?id=com.tiltarena.game", "_blank");
+}
+$("cta").addEventListener("click", goStore);
+$("install").addEventListener("click", goStore);
+$("again").addEventListener("click", () => { $("end").style.display = "none"; reset(); });
+
+// ------------------------------------------------------------------ Tuning (from the game's Tune.cs, easier)
+const TUNE = {
+  Radius: 5.2, MaxTilt: 24, TiltPerEdgePlayer: 7.5, LeverPower: 0.5, TiltStiffness: 6.5, TiltDamping: 4.2,
+  MoveSpeed: 5, Traction: 3.4, IdleTraction: 1.4, SlideGain: 2.2, Centrifugal: 0.6, StunControl: 0.45,
+  BodyRadius: 0.42, Bounce: 0.3, EdgeGrace: 0.3, EdgeTimeMax: 0.35, EdgeGrip: 5, EdgeSaveSpeed: 2,
+  PushWindup: 0.25, PushRange: 1.8, PushCone: 70, AimAssist: 35, PushImpulse: 5, PushStun: 0.3, Momentum: 0.8,
+  DownhillBonus: 0.8, DiscKick: 8, PushRecoil: 1.2, PushWhiff: 3.5, PushWhiffStun: 0.25, PushCooldown: 0.9,
+  ParryWindow: 0.3, ParryCooldown: 1.1, ParryWhiffRecovery: 0.35, ReflectPower: 1.3, ReflectStun: 0.5, ParryRefund: 0.35,
+  RoundTime: 45, Countdown: 1.2,
+};
+const DEG = Math.PI / 180;
+const v2 = (x = 0, y = 0) => ({ x, y });
+const len = v => Math.hypot(v.x, v.y);
+const clampLen = (v, m) => { const l = len(v); return l > m ? v2(v.x / l * m, v.y / l * m) : v; };
+const rot = (v, deg) => { const a = deg * DEG, c = Math.cos(a), s = Math.sin(a); return v2(v.x * c + v.y * s, -v.x * s + v.y * c); };
+const angleBetween = (a, b) => { const la = len(a), lb = len(b); if (la < 1e-6 || lb < 1e-6) return 0;
+  return Math.acos(Math.max(-1, Math.min(1, (a.x * b.x + a.y * b.y) / (la * lb)))) / DEG; };
+const rand = (a, b) => a + Math.random() * (b - a);
+
+// ------------------------------------------------------------------ Simulation (the game's Sim.cs, ported)
+const COLORS = [0xff7a2e, 0x3fa9ff, 0x56d36a, 0xb46bff];
+let F = [], tilt = v2(), tiltVel = v2(), yaw = 0, spin = 0, slide = v2(), time = 0, phase = "count", phaseT = 0;
+const dir = { kind: "", t: 0, dur: 0, gap: 3, d: v2(1, 0), offset: v2(), spinSign: 1 };
+
+function newFighter(i) {
+  const a = (-90 + 90 * i) * DEG, pos = v2(Math.cos(a) * TUNE.Radius * 0.5, Math.sin(a) * TUNE.Radius * 0.5);
+  return { i, me: i === 0, pos, vel: v2(), yaw: Math.atan2(-pos.x, -pos.y) / DEG, alive: true, falling: false, fallT: 0,
+    fallPos: null, fallVel: null, stun: 0, pushCd: 0, windup: -1, parryT: -1, parryCd: 0, recovery: 0, edgeT: 0,
+    move: v2(), pushPressed: false, parryPressed: false, hitT: 10, pushSerial: 0, ai: null };
+}
+const facing = f => v2(Math.sin(f.yaw * DEG), Math.cos(f.yaw * DEG));
+const canPush = f => f.alive && f.pushCd <= 0 && f.stun <= 0 && f.recovery <= 0 && f.windup < 0 && f.parryT < 0;
+const canParry = f => f.alive && f.parryCd <= 0 && f.stun <= 0 && f.recovery <= 0 && f.windup < 0 && f.parryT < 0;
+
+function findTarget(p, range, cone) {
+  let best = null, bestD = 1e9; const fwd = facing(p);
+  for (const o of F) {
+    if (o === p || !o.alive) continue;
+    const off = v2(o.pos.x - p.pos.x, o.pos.y - p.pos.y), d = len(off);
+    if (d > range || d < 1e-4 || angleBetween(fwd, off) > cone) continue;
+    if (d < bestD) { bestD = d; best = o; }
+  }
+  return best;
+}
+
+function beginPush(p) {
+  p.pushCd = TUNE.PushCooldown; p.windup = 0; p.pushSerial++;
+  if (len(p.move) > 0.2) p.yaw = Math.atan2(p.move.x, p.move.y) / DEG;
+  const t = findTarget(p, TUNE.PushRange + 0.3, TUNE.PushCone + TUNE.AimAssist);
+  if (t) p.yaw = Math.atan2(t.pos.x - p.pos.x, t.pos.y - p.pos.y) / DEG;
+}
+
+function strike(v, d, imp, stun) { v.vel.x += d.x * imp; v.vel.y += d.y * imp; v.stun = stun; v.hitT = 0; v.windup = -1; v.parryT = -1; }
+
+function resolvePush(p) {
+  const o = findTarget(p, TUNE.PushRange, TUNE.PushCone);
+  if (!o) { const f = facing(p); p.vel.x += f.x * TUNE.PushWhiff; p.vel.y += f.y * TUNE.PushWhiff; p.stun = TUNE.PushWhiffStun; return; }
+  const dl = len(v2(o.pos.x - p.pos.x, o.pos.y - p.pos.y)), d = v2((o.pos.x - p.pos.x) / dl, (o.pos.y - p.pos.y) / dl);
+  p.yaw = Math.atan2(d.x, d.y) / DEG;
+  let imp = TUNE.PushImpulse + Math.max(0, (p.vel.x - o.vel.x) * d.x + (p.vel.y - o.vel.y) * d.y) * TUNE.Momentum;
+  const sl = len(slide);
+  if (sl > 0.01) imp *= 1 + TUNE.DownhillBonus * Math.max(0, (d.x * slide.x + d.y * slide.y) / sl) * Math.min(1, sl / 6);
+  if (o.parryT >= 0) {
+    strike(p, v2(-d.x, -d.y), imp * TUNE.ReflectPower, TUNE.ReflectStun);
+    o.parryT = -1; o.parryCd = TUNE.ParryRefund; o.pushCd = 0; o.recovery = 0;
+    tiltVel.x -= d.x * TUNE.DiscKick; tiltVel.y -= d.y * TUNE.DiscKick;
+    fx.flash(o, 0x58c8ff); if (o.me) popText(AR ? "صد رائع!" : "NICE PARRY!");
+    return;
+  }
+  strike(o, d, imp, TUNE.PushStun);
+  p.vel.x -= d.x * TUNE.PushRecoil; p.vel.y -= d.y * TUNE.PushRecoil;
+  tiltVel.x += d.x * TUNE.DiscKick; tiltVel.y += d.y * TUNE.DiscKick;
+  fx.flash(o, 0xffd34d);
+}
+
+function knockOff(f) {
+  f.alive = false; f.falling = true; f.fallT = 0;
+  f.fallPos = discPoint(f.pos, 0); f.fallVel = new THREE.Vector3(f.vel.x * 0.8, 3, f.vel.y * 0.8);
+  const left = F.filter(o => o.alive);
+  if (f.me) { youFell = true; popText(T.lose, 2.2); for (const id of ["joy", "push", "parry"]) $(id).style.opacity = 0.35; $("retry").style.display = "block"; }
+  if (left.length <= 1) setTimeout(() => endCard(left.length && left[0].me ? "win" : youFell ? "lose" : "time"), 1300);
+}
+
+// How much harder the disc has got: 0 for the first 15 s, then up to 1 at the end of the round.
+const harder = () => Math.max(0, Math.min(1, (time - 12) / (TUNE.RoundTime - 12)));
+
+// The disc's own moves (the game's DiscDirector), stronger and closer together as the round goes on.
+function director(dt) {
+  const H = harder();
+  if (!dir.kind) {
+    dir.gap -= dt;
+    if (dir.gap <= 0) {
+      const kinds = ["tip", "seesaw", "spin", "tip", "quake"];
+      dir.kind = kinds[Math.floor(Math.random() * kinds.length)];
+      dir.t = 0; dir.dur = dir.kind === "quake" ? 0.4 : rand(2.4, 3.2) * lerp(1, 0.85, H);
+      const a = rand(0, Math.PI * 2); dir.d = v2(Math.cos(a), Math.sin(a)); dir.spinSign = Math.random() < 0.5 ? -1 : 1;
+      showEvent(T.ev[dir.kind]);
+      if (dir.kind === "quake") { const q = lerp(32, 44, H), kick = lerp(1.3, 1.8, H); tiltVel.x += dir.d.x * q; tiltVel.y += dir.d.y * q;
+        for (const f of F) if (f.alive) { f.vel.x -= dir.d.x * kick; f.vel.y -= dir.d.y * kick; } }
+    }
+  }
+  let target = v2(), spinTarget = 0;
+  if (dir.kind) {
+    dir.t += dt;
+    const k = dir.t / dir.dur, env = Math.sin(Math.min(1, k) * Math.PI);
+    if (dir.kind === "tip") { const a = lerp(19, 24, H) * env; target = v2(dir.d.x * a, dir.d.y * a); }
+    if (dir.kind === "seesaw") { const s = Math.sin(dir.t * Math.PI * 2 / 1.7) * lerp(16, 20, H) * env; target = v2(dir.d.x * s, dir.d.y * s); }
+    if (dir.kind === "spin") spinTarget = dir.spinSign * lerp(75, 100, H) * env;
+    if (k >= 1) { dir.kind = ""; dir.gap = lerp(rand(2.4, 3.4), rand(1.7, 2.6), H); }
+  }
+  // A slow wander so the disc is never quite still.
+  const w = time * 0.6;
+  dir.offset = v2(target.x + Math.sin(w) * 3, target.y + Math.cos(w * 0.8) * 3);
+  spin += (spinTarget - spin) * Math.min(1, dt * 2.5);
+}
+
+function step(dt) {
+  const playing = phase === "play";
+  if (playing) { time += dt; director(dt); }
+  // Tilt: the fighters' weight + the disc's moves.
+  let target = v2();
+  if (playing) {
+    let sum = v2();
+    for (const f of F) {
+      if (!f.alive) continue;
+      const rel = v2(f.pos.x / TUNE.Radius, f.pos.y / TUNE.Radius), d = len(rel);
+      if (d > 1e-3) { const k = Math.pow(Math.min(d, 1.1), TUNE.LeverPower) * Math.min(1, d / 0.1) / d; sum.x += rel.x * k; sum.y += rel.y * k; }
+    }
+    const weight = TUNE.TiltPerEdgePlayer * (1 + 0.4 * harder());
+    target = clampLen(v2(sum.x * weight + dir.offset.x, sum.y * weight + dir.offset.y), TUNE.MaxTilt);
+  }
+  tiltVel.x += (TUNE.TiltStiffness * (target.x - tilt.x) - TUNE.TiltDamping * tiltVel.x) * dt;
+  tiltVel.y += (TUNE.TiltStiffness * (target.y - tilt.y) - TUNE.TiltDamping * tiltVel.y) * dt;
+  tilt = clampLen(v2(tilt.x + tiltVel.x * dt, tilt.y + tiltVel.y * dt), TUNE.MaxTilt);
+  const spinStep = spin * dt; yaw += spinStep;
+  const ang = len(tilt);
+  slide = ang > 1e-4 ? v2(tilt.x / ang * 9.81 * Math.sin(ang * DEG) * TUNE.SlideGain, tilt.y / ang * 9.81 * Math.sin(ang * DEG) * TUNE.SlideGain) : v2();
+  if (phase !== "play") return;
+  const omega = spin * DEG;
+
+  for (const f of F) {
+    if (!f.alive) continue;
+    f.stun = Math.max(0, f.stun - dt); f.pushCd = Math.max(0, f.pushCd - dt); f.parryCd = Math.max(0, f.parryCd - dt);
+    f.recovery = Math.max(0, f.recovery - dt); f.hitT += dt;
+    if (f.parryT >= 0) { f.parryT += dt; if (f.parryT >= TUNE.ParryWindow) { f.parryT = -1; f.recovery = TUNE.ParryWhiffRecovery; } }
+    if (spinStep) { f.pos = rot(f.pos, spinStep); f.yaw += spinStep; }
+    const input = clampLen(f.move, 1), moving = len(input) > 0.1;
+    let traction = moving ? TUNE.Traction : (f.me ? 2.6 : TUNE.IdleTraction); if (f.stun > 0) traction *= TUNE.StunControl;
+    f.vel.x += (slide.x + f.pos.x * omega * omega * TUNE.Centrifugal) * dt;
+    f.vel.y += (slide.y + f.pos.y * omega * omega * TUNE.Centrifugal) * dt;
+    const k = 1 - Math.exp(-traction * dt);
+    f.vel.x += (input.x * TUNE.MoveSpeed - f.vel.x) * k; f.vel.y += (input.y * TUNE.MoveSpeed - f.vel.y) * k;
+    f.pos.x += f.vel.x * dt; f.pos.y += f.vel.y * dt;
+    if (moving && f.stun <= 0 && f.windup < 0) {
+      const want = Math.atan2(input.x, input.y) / DEG; let d = ((want - f.yaw + 540) % 360) - 180;
+      f.yaw += Math.max(-900 * dt, Math.min(900 * dt, d));
+    }
+    if (f.parryPressed) { f.parryPressed = false; if (canParry(f)) { f.parryT = 0; f.parryCd = TUNE.ParryCooldown; } }
+    if (f.pushPressed) { f.pushPressed = false; if (canPush(f)) beginPush(f); }
+    if (f.windup >= 0) {
+      if (f.stun > 0) f.windup = -1;
+      else { f.windup += dt; if (f.windup >= TUNE.PushWindup) { f.windup = -1; resolvePush(f); } }
+    }
+  }
+  // Bodies bump.
+  for (let i = 0; i < F.length; i++) for (let j = i + 1; j < F.length; j++) {
+    const a = F[i], b = F[j]; if (!a.alive || !b.alive) continue;
+    const d = v2(b.pos.x - a.pos.x, b.pos.y - a.pos.y), dist = len(d), min = TUNE.BodyRadius * 2;
+    if (dist >= min) continue;
+    const n = dist > 1e-4 ? v2(d.x / dist, d.y / dist) : v2(1, 0), ov = min - dist;
+    a.pos.x -= n.x * ov / 2; a.pos.y -= n.y * ov / 2; b.pos.x += n.x * ov / 2; b.pos.y += n.y * ov / 2;
+    const rv = (b.vel.x - a.vel.x) * n.x + (b.vel.y - a.vel.y) * n.y;
+    if (rv < 0) { const imp = rv * (1 + TUNE.Bounce) / 2; a.vel.x += n.x * imp; a.vel.y += n.y * imp; b.vel.x -= n.x * imp; b.vel.y -= n.y * imp; }
+  }
+  // The rim: cling on for a moment if slipping slowly.
+  for (const f of F) {
+    if (!f.alive) continue;
+    const r = len(f.pos);
+    if (r > TUNE.Radius) {
+      f.edgeT += dt; const o = v2(f.pos.x / r, f.pos.y / r), vOut = f.vel.x * o.x + f.vel.y * o.y;
+      if (vOut > TUNE.EdgeSaveSpeed) { knockOff(f); continue; }
+      if (vOut > 0) { const k = Math.min(1, TUNE.EdgeGrip * dt); f.vel.x -= o.x * vOut * k; f.vel.y -= o.y * vOut * k; }
+      if (r > TUNE.Radius + TUNE.EdgeGrace || f.edgeT > TUNE.EdgeTimeMax) knockOff(f);
+    } else f.edgeT = Math.max(0, f.edgeT - dt * 2);
+  }
+  const stepNow = Math.floor(time / 15);
+  if (stepNow > harderStep && stepNow < 3 && !youFell) { harderStep = stepNow; showEvent(T.harder); }
+  if (time >= TUNE.RoundTime && phase === "play") endCard(youFell ? "lose" : "time");
+}
+
+// Bots: the game's own Bot.cs, ported. Skill 0..1 sets reaction, parrying, reading the disc and footing; the ad's
+// bots sit a little below the middle, so they play like real opponents but can be beaten.
+const BOT_SKILL = 0.5;
+const lerp = (a, b, t) => a + (b - a) * t;
+function makeBrain(skill) {
+  return {
+    skill, reaction: lerp(0.3, 0.13, skill) * rand(0.85, 1.15), parrySkill: lerp(0.15, 0.75, skill),
+    aggression: rand(0.55, 0.95), awareness: lerp(0.35, 0.95, skill), foresight: lerp(0, 0.45, skill),
+    noise: lerp(1.4, 0.12, skill), thinkMin: lerp(0.18, 0.07, skill), thinkMax: lerp(0.3, 0.13, skill),
+    caution: lerp(0.2, 1, skill), balance: lerp(0.55, 1, skill) * rand(0.9, 1.05),
+    think: 0, parryIn: -1, pushIn: -1, dodge: 0, dodgeDir: v2(), move: v2(), pushTarget: null, seen: new Map(), lastThink: 0.15,
+  };
+}
+const chancePerTime = (b, p) => Math.random() < 1 - Math.pow(1 - Math.max(0, Math.min(1, p)), b.lastThink / 0.15);
+function knockDistance(v) {
+  const kS = TUNE.Traction * TUNE.StunControl, e = Math.exp(-kS * TUNE.PushStun);
+  return v / kS * (1 - e) + v * e / TUNE.Traction;
+}
+function impulseOf(p, o, d) {
+  let imp = TUNE.PushImpulse + Math.max(0, (p.vel.x - o.vel.x) * d.x + (p.vel.y - o.vel.y) * d.y) * TUNE.Momentum;
+  const sl = len(slide);
+  if (sl > 0.01) imp *= 1 + TUNE.DownhillBonus * Math.max(0, (d.x * slide.x + d.y * slide.y) / sl) * Math.min(1, sl / 6);
+  return imp;
+}
+
+function bot(f, dt) {
+  const b = f.ai || (f.ai = makeBrain(BOT_SKILL));
+  // A push winding up at me: parry it (if quick enough) or sidestep toward the middle.
+  for (const o of F) {
+    if (o === f || !o.alive) continue;
+    const last = b.seen.get(o) || 0; if (o.pushSerial === last) continue;
+    b.seen.set(o, o.pushSerial); if (o.windup < 0) continue;
+    const off = v2(f.pos.x - o.pos.x, f.pos.y - o.pos.y);
+    if (len(off) > TUNE.PushRange + 0.35 || angleBetween(facing(o), off) > TUNE.PushCone + 10) continue;
+    if (canParry(f) && Math.random() < b.parrySkill) { b.parryIn = b.reaction * rand(0.75, 1.25); b.pushIn = -1; }
+    else if (Math.random() < b.awareness * 0.7) {
+      let side = v2(-off.y, off.x); const sl = len(side) || 1; side = v2(side.x / sl, side.y / sl);
+      if (side.x * -f.pos.x + side.y * -f.pos.y < 0) side = v2(-side.x, -side.y);
+      const ol = len(off) || 1;
+      b.dodgeDir = clampLen(v2(side.x + off.x / ol * 0.4 - f.pos.x / TUNE.Radius * 0.5, side.y + off.y / ol * 0.4 - f.pos.y / TUNE.Radius * 0.5), 1);
+      b.dodge = 0.28;
+    }
+  }
+  if (b.parryIn >= 0) { b.parryIn -= dt; if (b.parryIn < 0) f.parryPressed = true; }
+  if (b.pushIn >= 0) {
+    b.pushIn -= dt;
+    const t = b.pushTarget;
+    if (b.pushIn < 0 && t && t.alive && t.parryT < 0 && len(v2(t.pos.x - f.pos.x, t.pos.y - f.pos.y)) < TUNE.PushRange + 0.1) {
+      const d = v2(t.pos.x - f.pos.x, t.pos.y - f.pos.y), dl = len(d); f.move = v2(d.x / dl, d.y / dl); f.pushPressed = true; return;
+    }
+  }
+  b.think -= dt;
+  if (b.think <= 0) { b.lastThink = b.think = rand(b.thinkMin, b.thinkMax); decide(f, b); }
+  if (b.dodge > 0) { b.dodge -= dt; f.move = b.dodgeDir; return; }
+  f.move = b.move;
+}
+
+function decide(f, b) {
+  const R0 = TUNE.Radius, pos = f.pos;
+  const aware = dir.kind && Math.random() < b.awareness;
+  const tl = v2(tilt.x + tiltVel.x * b.foresight, tilt.y + tiltVel.y * b.foresight), tlen = len(tl);
+  const tiltK = Math.min(1, tlen / TUNE.MaxTilt), low = tlen > 0.5 ? v2(tl.x / tlen, tl.y / tlen) : v2();
+  // Most exposed opponent: near the rim and not far from me.
+  let prey = null, preyScore = -1e9;
+  for (const o of F) {
+    if (o === f || !o.alive) continue;
+    const sc = len(o.pos) / R0 * 2 - len(v2(o.pos.x - pos.x, o.pos.y - pos.y)) * 0.35 + (o.stun > 0 ? 0.8 : 0);
+    if (sc > preyScore) { preyScore = sc; prey = o; }
+  }
+  // Where to stand: the best of the spots around me.
+  const cands = [v2(pos.x, pos.y), v2()];
+  for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6, d = v2(Math.cos(a), Math.sin(a)); cands.push(v2(pos.x + d.x * 1.1, pos.y + d.y * 1.1), v2(pos.x + d.x * 2.2, pos.y + d.y * 2.2)); }
+  let ideal = null;
+  if (prey) { const pl = len(prey.pos), out = pl > 0.2 ? v2(prey.pos.x / pl, prey.pos.y / pl) : v2(); ideal = v2(prey.pos.x - out.x * 1.25, prey.pos.y - out.y * 1.25); cands.push(ideal); }
+  let goal = pos, best = 1e9;
+  for (const c of cands) {
+    const rc = len(c) / R0; let cost = 0;
+    if (rc > 0.92) cost += 50;
+    cost += 9 * Math.pow(Math.max(0, rc - 0.42), 2) * (1 + b.caution);
+    cost += 2.6 * Math.max(0, (c.x * low.x + c.y * low.y) / R0) * tiltK * (0.5 + b.caution);
+    if (aware) {
+      const dd = (c.x * dir.d.x + c.y * dir.d.y) / R0;
+      if (dir.kind === "tip") cost += 0.4 * 4 * Math.max(0, dd);
+      if (dir.kind === "seesaw") cost += 0.4 * 3 * Math.abs(dd);
+      if (dir.kind === "spin") cost += 0.4 * 3.5 * rc * rc;
+      if (dir.kind === "quake") cost += 0.4 * 3 * rc * rc;
+    }
+    for (const o of F) {
+      if (o === f || !o.alive) continue;
+      const dist = len(v2(c.x - o.pos.x, c.y - o.pos.y));
+      if (dist < 2.6) { const outw = Math.max(0, len(c) - len(o.pos)) / R0; cost += 3.2 * outw * (1 - dist / 2.6) * (o.pushCd < 0.3 ? 1.3 : 0.7) * (0.4 + b.caution); }
+      if (dist < 0.85) cost += 0.4;
+    }
+    if (ideal) cost -= b.aggression * 1.7 * Math.exp(-((c.x - ideal.x) ** 2 + (c.y - ideal.y) ** 2) / 1.2);
+    cost += 0.18 * len(v2(c.x - pos.x, c.y - pos.y)) + b.noise * Math.random() * 0.6;
+    if (cost < best) { best = cost; goal = c; }
+  }
+  const to = v2(goal.x - pos.x, goal.y - pos.y), tlen2 = len(to);
+  let m = tlen2 > 0.3 ? v2(to.x / tlen2, to.y / tlen2) : v2(to.x / 0.3, to.y / 0.3);
+  // Walk against the pull.
+  const om = spin * DEG, pull = v2(slide.x + pos.x * om * om * TUNE.Centrifugal, slide.y + pos.y * om * om * TUNE.Centrifugal);
+  m = v2(m.x - pull.x / (TUNE.Traction * TUNE.MoveSpeed) * b.balance, m.y - pull.y / (TUNE.Traction * TUNE.MoveSpeed) * b.balance);
+  b.move = clampLen(m, 1);
+  // Push? Only when it's worth it (would it put them off, or out near the rim?), wary of a parry.
+  if (canPush(f) && b.pushIn < 0 && b.parryIn < 0) {
+    let bestO = null, bestV = 0;
+    for (const o of F) {
+      if (o === f || !o.alive || o.parryT >= 0) continue;
+      const off = v2(o.pos.x - pos.x, o.pos.y - pos.y), dist = len(off);
+      if (dist > TUNE.PushRange - 0.1 || dist < 1e-3) continue;
+      const d = v2(off.x / dist, off.y / dist), imp = impulseOf(f, o, d), kd = knockDistance(imp);
+      const land = v2(o.pos.x + d.x * kd, o.pos.y + d.y * kd), lethal = len(land) > R0 * 1.02, gain = len(land) - len(o.pos);
+      let value = lethal ? 1 : gain > 0.3 ? 0.8 * Math.min(1, len(land) / R0) : 0;
+      const oCanParry = o.parryCd <= 0.15 && o.recovery <= 0 && o.stun <= 0;
+      if (oCanParry && angleBetween(facing(o), v2(-d.x, -d.y)) < 75) {
+        const myKd = knockDistance(imp * TUNE.ReflectPower), myLand = v2(pos.x - d.x * myKd, pos.y - d.y * myKd);
+        value *= len(myLand) > R0 ? lerp(0.9, 0.3, b.skill) : lerp(1, 0.75, b.skill);
+      }
+      if (o.stun > 0) value *= 1.3;
+      if (value > bestV) { bestV = value; bestO = o; }
+    }
+    const threshold = 0.5 * lerp(1.15, 0.85, b.aggression);
+    if (bestO && bestV > threshold && chancePerTime(b, bestV * b.aggression)) { b.pushTarget = bestO; b.pushIn = b.reaction * 0.5; }
+  }
+  // Someone in my face with a push ready: sometimes raise the parry first.
+  if (canParry(f) && b.parryIn < 0)
+    for (const o of F) {
+      if (o === f || !o.alive || !canPush(o)) continue;
+      const off = v2(pos.x - o.pos.x, pos.y - o.pos.y);
+      if (len(off) < TUNE.PushRange && angleBetween(facing(o), off) < 35 && chancePerTime(b, 0.05 * b.parrySkill)) { b.parryIn = 0; break; }
+    }
+}
+
+// ------------------------------------------------------------------ Scene
+const SHOT = location.search.includes("shot"); // tests: keep the frame for a screenshot
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: SHOT });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x5aa9f0);
+scene.fog = new THREE.Fog(0x8cc6f5, 30, 70);
+const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 200);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6b8fb8, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(4, 10, -6); scene.add(sun);
+
+function discTexture() {
+  const N = 512, c = document.createElement("canvas"); c.width = c.height = N; const g = c.getContext("2d"), m = N / 2;
+  const rings = [[1, "#d94040"], [0.93, "#f4f4f4"], [0.86, "#2f8f95"], [0.68, "#efe6d2"], [0.52, "#3a9fa3"], [0.38, "#efe6d2"], [0.2, "#e2b54a"], [0.12, "#f6d36a"]];
+  for (const [r, col] of rings) { g.beginPath(); g.arc(m, m, r * m, 0, Math.PI * 2); g.fillStyle = col; g.fill(); }
+  // Red and white hazard blocks on the outer band.
+  for (let i = 0; i < 32; i++) { if (i % 2) continue; g.beginPath(); g.moveTo(m, m); g.arc(m, m, m, i / 32 * Math.PI * 2, (i + 1) / 32 * Math.PI * 2); g.closePath();
+    g.save(); g.clip(); g.beginPath(); g.arc(m, m, m, 0, Math.PI * 2); g.arc(m, m, 0.93 * m, 0, Math.PI * 2, true); g.fillStyle = "#f4f4f4"; g.fill(); g.restore(); }
+  // Tile grout.
+  g.strokeStyle = "rgba(60,45,30,.25)"; g.lineWidth = 2;
+  for (const r of [0.86, 0.77, 0.68, 0.6, 0.52, 0.45, 0.38, 0.29, 0.2]) { g.beginPath(); g.arc(m, m, r * m, 0, Math.PI * 2); g.stroke(); }
+  for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2; g.beginPath(); g.moveTo(m + Math.cos(a) * 0.2 * m, m + Math.sin(a) * 0.2 * m);
+    g.lineTo(m + Math.cos(a) * 0.86 * m, m + Math.sin(a) * 0.86 * m); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+
+const disc = new THREE.Group(); scene.add(disc);
+const spinner = new THREE.Group(); disc.add(spinner);
+const top = new THREE.Mesh(new THREE.CylinderGeometry(TUNE.Radius, TUNE.Radius, 0.3, 64),
+  [new THREE.MeshStandardMaterial({ color: 0x2d3346, metalness: 0.6, roughness: 0.4 }), new THREE.MeshStandardMaterial({ map: discTexture(), roughness: 0.6 }), new THREE.MeshStandardMaterial({ color: 0x2d3346 })]);
+top.position.y = -0.15; spinner.add(top);
+const rimRing = new THREE.Mesh(new THREE.TorusGeometry(TUNE.Radius, 0.12, 8, 72), new THREE.MeshStandardMaterial({ color: 0x5ce1ff, emissive: 0x2ab8ff, emissiveIntensity: 1.2 }));
+rimRing.rotation.x = Math.PI / 2; spinner.add(rimRing);
+const under = new THREE.Mesh(new THREE.CylinderGeometry(TUNE.Radius * 0.95, 1.4, 1.8, 48), new THREE.MeshStandardMaterial({ color: 0x23293a, metalness: 0.7, roughness: 0.4 }));
+under.position.y = -1.2; spinner.add(under);
+// Clouds below.
+const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
+for (let i = 0; i < 14; i++) {
+  const cl = new THREE.Group();
+  for (let k = 0; k < 4; k++) { const s = new THREE.Mesh(new THREE.SphereGeometry(rand(1.2, 2.2), 12, 10), cloudMat); s.position.set(k * 1.6 - 2.4, rand(-0.3, 0.3), rand(-0.6, 0.6)); cl.add(s); }
+  const a = rand(0, Math.PI * 2), r = rand(13, 32); cl.position.set(Math.cos(a) * r, rand(-13, -8), Math.sin(a) * r); scene.add(cl);
+}
+
+// The game's own characters (Store/PlayableAd/tools/to_glb.py): you are the Ninja, the bots Cowboy, Golden Knight, Jester.
+const MODELS = ["ninja", "agent", "knight", "jester"], loaded = {};
+async function loadModels() {
+  const loader = new GLTFLoader();
+  await Promise.all(MODELS.map(id => new Promise(res => loader.load("models/" + id + ".glb", gltf => { inPlace(gltf); loaded[id] = gltf; res(); }, undefined, () => res()))));
+}
+
+// The clips run in place: Mixamo moves the hips forward (and sideways) while running, which pulled the body away from
+// where the game has the player and snapped it back each loop. Only the hips' height is kept (the bob).
+function inPlace(gltf) {
+  for (const clip of gltf.animations) {
+    clip.tracks = clip.tracks.filter(t => !t.name.endsWith(".position") || /hips/i.test(t.name));
+    for (const t of clip.tracks) {
+      if (!t.name.endsWith(".position")) continue;
+      const v = t.values, x0 = v[0], z0 = v[2];
+      for (let i = 0; i < v.length; i += 3) { v[i] = x0; v[i + 2] = z0; }
+    }
+  }
+}
+
+function makeFighterMesh(color, me, index) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const gltf = loaded[MODELS[index]];
+  if (gltf) {
+    const model = SkeletonUtils.clone(gltf.scene);
+    // Same height as in the game (CharacterModel.TargetHeight), feet on the disc.
+    model.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(model, true), h = box.max.y - box.min.y || 1, k = 1.85 / h;
+    model.scale.setScalar(k); model.position.y = -box.min.y * k;
+    model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; if (o.material) o.material.roughness = 0.55; } });
+    body.add(model);
+    const mixer = new THREE.AnimationMixer(model), acts = {};
+    for (const clip of gltf.animations) { const a = mixer.clipAction(clip); a.play(); a.setEffectiveWeight(clip.name === "Idle" ? 1 : 0); acts[clip.name] = a; }
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.5, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32 }));
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02; g.add(shadow);
+    const shield = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.05, 6, 32), new THREE.MeshBasicMaterial({ color: 0x6fd3ff, transparent: true, opacity: 0.85 }));
+    shield.rotation.x = Math.PI / 2; shield.position.y = 1.0; shield.visible = false; g.add(shield);
+    if (me) { const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.66, 28), new THREE.MeshBasicMaterial({ color: 0xffd34d })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring); }
+    scene.add(g);
+    return { g, body, hands: [], shield, shadow, mixer, acts, run: 0 };
+  }
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.45 });
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.55, 6, 14), mat); torso.position.y = 0.72; body.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 18, 14), new THREE.MeshStandardMaterial({ color: 0xffd7b0, roughness: 0.6 })); head.position.y = 1.38; body.add(head);
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1a1a1a });
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), eyeMat); e.position.set(s * 0.11, 1.42, 0.26); body.add(e); }
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.32, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat); helmet.position.y = 1.43; body.add(helmet);
+  const hands = [];
+  for (const s of [-1, 1]) { const h = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), mat); h.position.set(s * 0.42, 0.85, 0.15); body.add(h); hands.push(h); }
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.45, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3 }));
+  shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02; g.add(shadow);
+  const shield = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 6, 32), new THREE.MeshBasicMaterial({ color: 0x6fd3ff, transparent: true, opacity: 0.85 }));
+  shield.rotation.x = Math.PI / 2; shield.position.y = 0.9; shield.visible = false; g.add(shield);
+  if (me) { const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.6, 28), new THREE.MeshBasicMaterial({ color: 0xffd34d })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring); }
+  scene.add(g);
+  return { g, body, hands, shield, shadow };
+}
+
+const tiltQ = new THREE.Quaternion();
+function updateTiltQ() {
+  const a = len(tilt);
+  if (a < 1e-4) { tiltQ.identity(); return; }
+  tiltQ.setFromAxisAngle(new THREE.Vector3(tilt.y / a, 0, -tilt.x / a), a * DEG);
+}
+function discPoint(p, lift) { return new THREE.Vector3(p.x, lift, p.y).applyQuaternion(tiltQ); }
+
+// Effects: a quick bright ring where a push lands.
+const fx = {
+  list: [],
+  flash(f, color) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.45, 24), new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide }));
+    m.position.copy(discPoint(f.pos, 0.9)); scene.add(m); this.list.push({ m, t: 0 });
+  },
+  step(dt) {
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const e = this.list[i]; e.t += dt; e.m.scale.setScalar(1 + e.t * 6); e.m.material.opacity = Math.max(0, 1 - e.t * 2.5); e.m.lookAt(camera.position);
+      if (e.t > 0.4) { scene.remove(e.m); this.list.splice(i, 1); }
+    }
+  },
+};
+
+// ------------------------------------------------------------------ Input: a joystick on the left, buttons on the right (and keys)
+const joy = { id: null, cx: 0, cy: 0, x: 0, y: 0 }, keys = {};
+const joyEl = $("joy"), knob = $("knob");
+joyEl.addEventListener("pointerdown", e => { joy.id = e.pointerId; const r = joyEl.getBoundingClientRect(); joy.cx = r.left + r.width / 2; joy.cy = r.top + r.height / 2; moveJoy(e); joyEl.setPointerCapture(e.pointerId); firstTouch(); });
+joyEl.addEventListener("pointermove", e => { if (e.pointerId === joy.id) moveJoy(e); });
+const endJoy = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; knob.style.transform = ""; };
+joyEl.addEventListener("pointerup", endJoy); joyEl.addEventListener("pointercancel", endJoy);
+function moveJoy(e) {
+  const max = joyEl.clientWidth * 0.36; let dx = e.clientX - joy.cx, dy = e.clientY - joy.cy; const l = Math.hypot(dx, dy);
+  if (l > max) { dx = dx / l * max; dy = dy / l * max; }
+  joy.x = dx / max; joy.y = -dy / max; knob.style.transform = `translate(${dx}px, ${dy}px)`;
+}
+function press(id, fn) {
+  const el = $(id);
+  el.addEventListener("pointerdown", e => { e.preventDefault(); el.classList.add("on"); fn(); firstTouch(); });
+  const up = () => el.classList.remove("on"); el.addEventListener("pointerup", up); el.addEventListener("pointerleave", up);
+}
+press("push", () => { if (F[0]) F[0].pushPressed = true; });
+press("parry", () => { if (F[0]) F[0].parryPressed = true; });
+// Keys by their place on the keyboard (e.code), so they work whatever the layout (Arabic included).
+addEventListener("keydown", e => {
+  if (e.repeat) return;
+  keys[e.code] = true;
+  if (e.code === "Space" || e.code === "KeyJ" || e.code === "Enter") { F[0].pushPressed = true; e.preventDefault(); }
+  if (e.code === "KeyK" || e.code === "ShiftLeft" || e.code === "ShiftRight") F[0].parryPressed = true;
+  if (e.code.startsWith("Arrow")) e.preventDefault();
+  firstTouch();
+});
+addEventListener("keyup", e => { keys[e.code] = false; });
+addEventListener("pointerdown", () => window.focus()); window.focus(); // keys reach the page once it is tapped
+addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
+
+let touched = false;
+function firstTouch() { if (touched) return; touched = true; $("hand").style.opacity = 0; $("title").style.opacity = 0; }
+
+// ------------------------------------------------------------------ UI bits
+let eventTimer = 0;
+function showEvent(text) { const el = $("event"); el.textContent = text; el.style.opacity = 1; eventTimer = 1.3; }
+let popTimer = 0;
+function popText(text, secs = 1.0) { const el = $("title"); el.textContent = text; el.style.opacity = 1; popTimer = secs; }
+
+let ended = false, youFell = false, harderStep = 0;
+function endCard(kind) {
+  if (ended) return; ended = true; phase = "over"; $("retry").style.display = "none";
+  $("endTitle").textContent = kind === "win" ? T.win : kind === "lose" ? T.lose : T.time;
+  $("endSub").textContent = T.sub;
+  setTimeout(() => { $("end").style.display = "flex"; }, 200);
+}
+
+// ------------------------------------------------------------------ Round
+let meshes = [];
+function reset() {
+  for (const m of meshes) scene.remove(m.g);
+  F = [0, 1, 2, 3].map(newFighter); meshes = F.map((f, i) => makeFighterMesh(COLORS[i], f.me, i));
+  tilt = v2(); tiltVel = v2(); yaw = 0; spin = 0; time = 0; phase = "count"; phaseT = 0; ended = false; youFell = false;
+  dir.kind = ""; dir.gap = 4;
+  $("title").textContent = T.title; $("title").style.opacity = 1;
+  for (const id of ["joy", "push", "parry"]) $(id).style.opacity = 1;
+  $("retry").style.display = "none"; harderStep = 0;
+  if (!touched) $("hand").style.opacity = 1;
+}
+
+function resize() {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w / h;
+  // Portrait: step back so the whole disc fits.
+  const portrait = h > w; camera.fov = portrait ? 62 : 40; camera.position.set(0, portrait ? 13 : 8.6, portrait ? -13.5 : -10.4);
+  camera.lookAt(0, -0.6, 0.8); camera.updateProjectionMatrix();
+  const j = joyEl.getBoundingClientRect(); const hand = $("hand"); hand.style.left = (j.left + j.width / 2 - 10) + "px"; hand.style.top = (j.top - 10) + "px";
+}
+addEventListener("resize", resize);
+
+// ------------------------------------------------------------------ Loop
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  updateFrame(dt, now);
+  renderer.render(scene, camera);
+}
+function updateFrame(dt, now) {
+  if (phase === "count") { phaseT += dt; if (phaseT >= TUNE.Countdown) { phase = "play"; } }
+  // Your stick, turned to the view (the camera looks along +z from behind you).
+  const me = F[0];
+  if (me && me.alive) {
+    let x = joy.x, y = joy.y;
+    if (keys.KeyA || keys.ArrowLeft) x -= 1; if (keys.KeyD || keys.ArrowRight) x += 1;
+    if (keys.KeyW || keys.ArrowUp) y += 1; if (keys.KeyS || keys.ArrowDown) y -= 1;
+    me.move = clampLen(v2(-x, y), 1);
+  }
+  if (phase === "play") for (const f of F) if (!f.me && f.alive) bot(f, dt);
+  step(dt / 2); step(dt / 2);
+  updateTiltQ();
+  disc.quaternion.copy(tiltQ); spinner.rotation.y = yaw * DEG;
+  F.forEach((f, i) => {
+    const m = meshes[i];
+    if (f.falling) {
+      f.fallT += dt; f.fallVel.y -= 18 * dt; f.fallPos.addScaledVector(f.fallVel, dt); m.g.position.copy(f.fallPos);
+      m.g.rotation.z += dt * 4; m.shadow.visible = false; if (f.fallT > 2.5) { m.g.visible = false; f.falling = false; }
+      return;
+    }
+    if (!f.alive) return;
+    m.g.position.copy(discPoint(f.pos, 0)); m.g.quaternion.copy(tiltQ);
+    m.body.rotation.y = f.yaw * DEG;
+    // Push: draw the hands back, then shove forward. Hit: a quick lean back.
+    const w = f.windup >= 0 ? f.windup / TUNE.PushWindup : -1;
+    const reach = w >= 0 ? (w < 0.7 ? -0.15 : 0.55) : (f.pushCd > TUNE.PushCooldown - 0.18 ? 0.55 : 0.15);
+    for (const h of m.hands) h.position.z += (reach - h.position.z) * Math.min(1, dt * 18);
+    const lean = f.hitT < 0.3 ? -0.35 * (1 - f.hitT / 0.3) : (w >= 0.7 ? 0.25 : 0);
+    m.body.rotation.x += (lean - m.body.rotation.x) * Math.min(1, dt * 14);
+    m.shield.visible = f.parryT >= 0; m.shield.rotation.z += dt * 8;
+    if (m.mixer) {
+      const speed = len(f.vel), want = Math.min(1, speed / 3);
+      m.run += (want - m.run) * Math.min(1, dt * 8);
+      if (m.acts.Run) m.acts.Run.setEffectiveWeight(m.run), m.acts.Run.timeScale = 0.8 + speed * 0.15;
+      if (m.acts.Idle) m.acts.Idle.setEffectiveWeight(1 - m.run);
+      m.mixer.update(dt);
+      // The push: a quick lunge forward (the windup draws back a little).
+      const lunge = w >= 0 ? (w < 0.7 ? -0.08 : 0.25) : 0;
+      m.body.position.z += (lunge - m.body.position.z) * Math.min(1, dt * 16);
+    }
+    if (!m.mixer) m.g.position.y += Math.abs(Math.sin(now / 90 + i)) * (len(f.vel) > 0.6 ? 0.06 : 0); // a little bounce when running
+  });
+  fx.step(dt);
+  const alive = F.filter(f => f.alive).length;
+  $("left").textContent = T.left(alive);
+  $("time").textContent = Math.max(0, Math.ceil(TUNE.RoundTime - time)) + "s";
+  if (eventTimer > 0) { eventTimer -= dt; if (eventTimer <= 0) $("event").style.opacity = 0; }
+  if (popTimer > 0) { popTimer -= dt; if (popTimer <= 0) $("title").style.opacity = 0; }
+  // Nudge the hand hint over the stick until the first touch.
+  if (!touched) { const h = $("hand"); h.style.transform = `translate(${Math.sin(now / 300) * 26}px, ${Math.cos(now / 300) * 10}px)`; }
+}
+
+await loadModels();
+reset(); resize();
+if (SHOT) { const n = parseFloat(new URLSearchParams(location.search).get("shot")) || 0; F[0].move = v2(0, 0);
+  for (let t = 0; t < n; t += 1 / 60) { if (phase === "count") { phaseT += 1 / 60; if (phaseT >= TUNE.Countdown) phase = "play"; } if (phase === "play") for (const f of F) if (!f.me && f.alive) bot(f, 1 / 60); step(1 / 120); step(1 / 120); }
+  firstTouch(); }
+updateTiltQ(); renderer.render(scene, camera);
+if (SHOT) { updateFrame(0.016, performance.now()); renderer.render(scene, camera);
+  fetch("/" + (new URLSearchParams(location.search).get("name") || "shot"), { method: "POST", body: renderer.domElement.toDataURL("image/png") }); }
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
