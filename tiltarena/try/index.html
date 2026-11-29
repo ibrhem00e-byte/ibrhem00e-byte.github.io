@@ -239,7 +239,7 @@ function knockOff(f) {
 }
 
 // How much harder the disc has got: 0 for the first 15 s, then up to 1 at the end of the round.
-const harder = () => Math.max(0, Math.min(1, (time - 12) / (TUNE.RoundTime - 12)));
+const harder = () => Math.max(0, Math.min(1, (time - 10) / (TUNE.RoundTime - 10)));
 
 // The disc's own moves (the game's DiscDirector), stronger and closer together as the round goes on.
 function director(dt) {
@@ -252,7 +252,7 @@ function director(dt) {
       dir.t = 0; dir.dur = dir.kind === "quake" ? 0.4 : rand(2.4, 3.2) * lerp(1, 0.85, H);
       const a = rand(0, Math.PI * 2); dir.d = v2(Math.cos(a), Math.sin(a)); dir.spinSign = Math.random() < 0.5 ? -1 : 1;
       showEvent(T.ev[dir.kind]); SFX.play("warn", 0.5);
-      if (dir.kind === "quake") { const q = lerp(32, 44, H), kick = lerp(1.3, 1.8, H); tiltVel.x += dir.d.x * q; tiltVel.y += dir.d.y * q;
+      if (dir.kind === "quake") { const q = lerp(36, 48, H), kick = lerp(1.4, 1.9, H); tiltVel.x += dir.d.x * q; tiltVel.y += dir.d.y * q;
         for (const f of F) if (f.alive) { f.vel.x -= dir.d.x * kick; f.vel.y -= dir.d.y * kick; } }
     }
   }
@@ -260,10 +260,10 @@ function director(dt) {
   if (dir.kind) {
     dir.t += dt;
     const k = dir.t / dir.dur, env = Math.sin(Math.min(1, k) * Math.PI);
-    if (dir.kind === "tip") { const a = lerp(19, 24, H) * env; target = v2(dir.d.x * a, dir.d.y * a); }
-    if (dir.kind === "seesaw") { const s = Math.sin(dir.t * Math.PI * 2 / 1.7) * lerp(16, 20, H) * env; target = v2(dir.d.x * s, dir.d.y * s); }
-    if (dir.kind === "spin") spinTarget = dir.spinSign * lerp(75, 100, H) * env;
-    if (k >= 1) { dir.kind = ""; dir.gap = lerp(rand(2.4, 3.4), rand(1.7, 2.6), H); }
+    if (dir.kind === "tip") { const a = lerp(21, 26, H) * env; target = v2(dir.d.x * a, dir.d.y * a); }
+    if (dir.kind === "seesaw") { const s = Math.sin(dir.t * Math.PI * 2 / 1.7) * lerp(18, 22, H) * env; target = v2(dir.d.x * s, dir.d.y * s); }
+    if (dir.kind === "spin") spinTarget = dir.spinSign * lerp(85, 110, H) * env;
+    if (k >= 1) { dir.kind = ""; dir.gap = lerp(rand(2.1, 3.0), rand(1.5, 2.3), H); }
   }
   // A slow wander so the disc is never quite still.
   const w = time * 0.6;
@@ -347,7 +347,7 @@ function step(dt) {
 
 // Bots: the game's own Bot.cs, ported. Skill 0..1 sets reaction, parrying, reading the disc and footing; the ad's
 // bots sit a little below the middle, so they play like real opponents but can be beaten.
-const BOT_SKILL = 0.5;
+const BOT_SKILL = 0.6;
 const lerp = (a, b, t) => a + (b - a) * t;
 function makeBrain(skill) {
   return {
